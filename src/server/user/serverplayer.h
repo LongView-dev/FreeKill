@@ -40,6 +40,12 @@ public:
   QByteArray waitForReply(int timeout);
   void doNotify(const QByteArray &command, const QByteArray &jsonData);
 
+  void enableBridgeTransport(const QString &sessionId);
+  void disableBridgeTransport();
+  bool bridgeTransportEnabled() const;
+  QString bridgeSessionId() const;
+  void pushBridgeReply(const QByteArray &cborData);
+
   void prepareForRequest(const QString &command,
                         const QString &data);
 
@@ -62,6 +68,7 @@ public:
 
 signals:
   void kicked();
+  void bridgePacket(const QByteArray &command, const QByteArray &cborData, bool isRequest);
 
 public slots:
   void onNotificationGot(const QByteArray &c, const QByteArray &j);
@@ -72,6 +79,11 @@ public slots:
 
 private:
   ClientSocket *socket;   // socket for communicating with client
+  bool m_bridge_transport = false;
+  QString m_bridge_session_id;
+  QByteArray m_bridge_reply = QByteArrayLiteral("__notready");
+  QMutex m_bridge_reply_mutex;
+  QSemaphore m_bridge_reply_semaphore;
   Router *router;
   Server *server;
   RoomBase *room;       // Room that player is in, maybe lobby

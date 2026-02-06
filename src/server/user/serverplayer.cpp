@@ -88,7 +88,7 @@ void ServerPlayer::setUuid(QString uuid) {
 }
 
 bool ServerPlayer::isOnline() const {
-  return router->getSocket() != nullptr;
+  return m_bridge_transport || router->getSocket() != nullptr;
 }
 
 // 处理跑路玩家专用，就单纯把socket置为null
@@ -109,6 +109,18 @@ void ServerPlayer::speak(const QString &message) { ; }
 
 void ServerPlayer::doRequest(const QByteArray &command, const QByteArray &jsonData,
                              int timeout, qint64 timestamp) {
+  if (m_bridge_transport) {
+    {
+      QMutexLocker locker(&m_bridge_reply_mutex);
+      m_bridge_reply = QByteArrayLiteral("__notready");
+    }
+    if (m_bridge_reply_semaphore.available() > 0) {
+      m_bridge_reply_semaphore.acquire(m_bridge_reply_semaphore.available());
+    }
+    emit bridgePacket(command, jsonData, true);
+    return;
+  }
+
   if (getState() != Player::Online)
     return;
 
@@ -118,6 +130,16 @@ void ServerPlayer::doRequest(const QByteArray &command, const QByteArray &jsonDa
 
 QByteArray ServerPlayer::waitForReply(int timeout) {
   QByteArray ret;
+  if (m_bridge_transport) {
+    if (timeout > 0) {
+      m_bridge_reply_semaphore.tryAcquire(1, timeout * 1000);
+    } else {
+      m_bridge_reply_semaphore.tryAcquire(1, 0);
+    }
+    QMutexLocker locker(&m_bridge_reply_mutex);
+    return m_bridge_reply;
+  }
+
   if (getState() != Player::Online) {
 #ifndef QT_DEBUG
     QThread::sleep(1);
@@ -130,6 +152,11 @@ QByteArray ServerPlayer::waitForReply(int timeout) {
 }
 
 void ServerPlayer::doNotify(const QByteArray &command, const QByteArray &jsonData) {
+  if (m_bridge_transport) {
+    emit bridgePacket(command, jsonData, false);
+    return;
+  }
+
   if (!isOnline())
     return;
   int type =
@@ -172,6 +199,41 @@ void ServerPlayer::reconnect(ClientSocket *client) {
     doNotify("ErrorMsg", "Unknown Error");
     emit kicked();
   }
+}
+
+void ServerPlayer::enableBridgeTransport(const QString &sessionId) {
+  m_bridge_transport = true;
+  m_bridge_session_id = sessionId;
+  setState(Player::Online);
+  alive = true;
+}
+
+void ServerPlayer::disableBridgeTransport() {
+  m_bridge_transport = false;
+  m_bridge_session_id = QString();
+  {
+    QMutexLocker locker(&m_bridge_reply_mutex);
+    m_bridge_reply = QByteArrayLiteral("__cancel");
+  }
+  m_bridge_reply_semaphore.release();
+}
+
+bool ServerPlayer::bridgeTransportEnabled() const {
+  return m_bridge_transport;
+}
+
+QString ServerPlayer::bridgeSessionId() const {
+  return m_bridge_session_id;
+}
+
+void ServerPlayer::pushBridgeReply(const QByteArray &cborData) {
+  if (!m_bridge_transport) return;
+  {
+    QMutexLocker locker(&m_bridge_reply_mutex);
+    m_bridge_reply = cborData;
+  }
+  m_bridge_reply_semaphore.release();
+  onReplyReady();
 }
 
 bool ServerPlayer::thinking() {
