@@ -10,6 +10,7 @@ class ServerPlayer;
 class RoomThread;
 class Lobby;
 class TaskManager;
+class WebSessionBridge;
 
 class Room;
 
@@ -121,6 +122,7 @@ private:
   QList<QString> temp_banlist; ///< 被tempban的ip列表
 
   std::unique_ptr<TaskManager> m_task_manager;
+  std::unique_ptr<WebSessionBridge> m_web_session_bridge;
 
   std::unique_ptr<AuthManager> auth;
   std::unique_ptr<Sqlite3> db; ///< sqlite数据库连接实例

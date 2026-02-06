@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "server/server.h"
+#include "server/bridge/web_session_bridge.h"
 #include "server/user/auth.h"
 #include "server/user/serverplayer.h"
 #include "server/room/room.h"
@@ -37,6 +38,7 @@ Server::Server(QObject *parent) : QObject(parent) {
           &Server::processNewConnection);
 
   m_lobby = new Lobby(this);
+  m_web_session_bridge = std::make_unique<WebSessionBridge>(this, this);
 
   // 启动心跳包线程
   auto heartbeatThread = QThread::create([=, this] {
@@ -314,6 +316,7 @@ void Server::readConfig() {
   SET_DEFAULT_CONFIG("enableBots", true);
   SET_DEFAULT_CONFIG("roomCountPerThread", 2000);
   SET_DEFAULT_CONFIG("maxPlayersPerDevice", 5);
+  SET_DEFAULT_CONFIG("webBridgeSocket", "");
 }
 
 QJsonValue Server::getConfig(const QString &key) { return config.value(key); }

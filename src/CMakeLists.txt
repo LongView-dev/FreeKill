@@ -33,6 +33,7 @@ set(freekill_SRCS
   "network/router.cpp"
 
   "server/server.cpp"
+  "server/bridge/web_session_bridge.cpp"
 
   "server/user/auth.cpp"
   "server/user/serverplayer.cpp"
