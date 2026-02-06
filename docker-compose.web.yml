@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  freekill-server:
+    image: ${FREEKILL_SERVER_IMAGE:-ghcr.io/freekill/freekill-server:latest}
+    container_name: freekill-server
+    restart: unless-stopped
+    volumes:
+      - bridge_sock:/bridge
+    environment:
+      - WEB_BRIDGE_SOCKET=/bridge/freekill-web-bridge.sock
+    ports:
+      - "9527:9527"
+
+  web-gateway:
+    build:
+      context: ./web/gateway
+    container_name: freekill-web-gateway
+    restart: unless-stopped
+    depends_on:
+      - freekill-server
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3000
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-prod}
+      - WS_TOKEN_TTL_SEC=60
+      - BRIDGE_MODE=${BRIDGE_MODE:-socket}
+      - BRIDGE_SOCKET_PATH=/bridge/freekill-web-bridge.sock
+    volumes:
+      - bridge_sock:/bridge
+    ports:
+      - "3000:3000"
+
+  web-h5:
+    build:
+      context: ./web/h5
+    container_name: freekill-web-h5
+    restart: unless-stopped
+    depends_on:
+      - web-gateway
+    ports:
+      - "8080:80"
+
+volumes:
+  bridge_sock:
