@@ -8,5 +8,6 @@
   "hiddenPacks": [],
   "enableBots": true,
   "roomCountPerThread": 2000,
-  "maxPlayersPerDevice": 5
+  "maxPlayersPerDevice": 5,
+  "webBridgeSocket": ""
 }
