@@ -5,6 +5,7 @@ import { WsTokenStore } from "./auth/wsTokenStore.js";
 import { createWebSessionBridge } from "./bridge/webSessionBridge.js";
 import { loadConfig, type GatewayConfig } from "./config.js";
 import { loadCommandContract } from "./contracts/commandContract.js";
+import { BridgeRoomResolver } from "./rooms/bridgeRoomResolver.js";
 import { RoomStore } from "./rooms/roomStore.js";
 import { SessionHub } from "./ws/sessionHub.js";
 
@@ -22,6 +23,10 @@ const createRoomSchema = z.object({
 
 const joinRoomSchema = z.object({
   roomCode: z.string().min(4).max(12),
+});
+
+const resolveRoomSchema = z.object({
+  roomId: z.string().min(1),
 });
 
 const wsTokenSchema = z.object({
@@ -74,6 +79,7 @@ export function buildServer(config: GatewayConfig = loadConfig()) {
     contract: commandContract,
     logger: app.log,
   });
+  const roomResolver = new BridgeRoomResolver(bridge, app.log);
 
   const rt: Runtime = {
     authStore,
@@ -137,6 +143,10 @@ export function buildServer(config: GatewayConfig = loadConfig()) {
     return {
       roomId: room.roomId,
       roomCode: room.roomCode,
+      phase: room.phase,
+      capacity: room.capacity,
+      ownerId: room.ownerId,
+      roomName: room.roomName,
     };
   });
 
@@ -151,8 +161,56 @@ export function buildServer(config: GatewayConfig = loadConfig()) {
       return;
     }
 
+    if (room.realRoomId === null) {
+      const ownerCreds = authStore.getCredentials(room.ownerId);
+      if (ownerCreds) {
+        const resolved = await roomResolver.resolveRealRoomId(ownerCreds, room.bridgeRoomName);
+        if (resolved !== null) {
+          roomStore.bindRealRoomId(room.roomId, resolved);
+        }
+      }
+    }
+
     return {
       roomId: room.roomId,
+      realRoomId: room.realRoomId,
+      phase: room.phase,
+    };
+  });
+
+  app.post("/api/rooms/:roomId/resolve", async (req, reply) => {
+    const user = requireAuth(req, reply, rt);
+    if (!user) return;
+
+    const params = resolveRoomSchema.parse(req.params);
+    const room = roomStore.getRoom(params.roomId);
+    if (!room) {
+      reply.code(404).send({ error: "room not found" });
+      return;
+    }
+
+    if (room.ownerId !== user.userId) {
+      reply.code(403).send({ error: "only owner can resolve room" });
+      return;
+    }
+
+    const ownerCreds = authStore.getCredentials(room.ownerId);
+    if (!ownerCreds) {
+      reply.code(400).send({ error: "owner credentials not found" });
+      return;
+    }
+
+    const resolved = await roomResolver.resolveRealRoomId(ownerCreds, room.bridgeRoomName);
+    if (resolved === null) {
+      reply.code(409).send({ error: "owner has not created bridge room yet" });
+      return;
+    }
+
+    const updated = roomStore.bindRealRoomId(room.roomId, resolved);
+    return {
+      roomId: updated?.roomId ?? room.roomId,
+      realRoomId: updated?.realRoomId ?? resolved,
+      phase: updated?.phase ?? "ready",
     };
   });
 
@@ -191,7 +249,16 @@ export function buildServer(config: GatewayConfig = loadConfig()) {
 
     return {
       roomId: room.roomId,
+      webRoomId: room.webRoomId,
       ownerId: room.ownerId,
+      roomCode: room.roomCode,
+      roomName: room.roomName,
+      bridgeRoomName: room.bridgeRoomName,
+      phase: room.phase,
+      realRoomId: room.realRoomId,
+      mode: room.mode,
+      capacity: room.capacity,
+      timeout: room.timeout,
       players: room.players,
       started: room.started,
     };
