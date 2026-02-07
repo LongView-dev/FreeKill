@@ -1,45 +1,32 @@
 # FreeKill Web Layer
 
-This directory contains a LAN-first web wrapper for FreeKill:
+This directory contains the web stack for FreeKill private servers:
 
 - `contracts/`: frozen command contract for web clients.
 - `gateway/`: Node.js Fastify gateway (REST + WS + bridge client).
 - `h5/`: Vue 3 mobile web client.
 - `bridge/`: JSON-RPC bridge interface spec for C++ main server integration.
 
-## Quick Start (LAN)
+## Production target (MVP)
 
-1. Start gateway in mock mode (no C++ bridge):
+- One Ubuntu server (22/24)
+- Public access via `http://<server-ip>`
+- `freekill-server` + `web-gateway` as local services
+- `nginx` exposes only `80`
+- Keep `9527` and `3000` closed to public network
 
-```bash
-cd web/gateway
-cp .env.example .env
-# set BRIDGE_MODE=mock
-npm install
-npm run dev
-```
+## Deploy summary (Ubuntu)
 
-2. Start H5 client:
+1. Build and run FreeKill server with bridge socket enabled.
+2. Build and run `web/gateway` in `BRIDGE_MODE=socket`.
+3. Build `web/h5` static files.
+4. Configure nginx reverse proxy:
+   - `/` -> H5 static files
+   - `/api/` -> `127.0.0.1:3000`
+   - `/ws/` -> `127.0.0.1:3000`
 
-```bash
-cd web/h5
-cp .env.example .env
-npm install
-npm run dev -- --host
-```
+Detailed commands are in:
 
-3. Open `http://<LAN-IP>:5173` on phone.
-
-## Docker Compose
-
-Use repository root compose file:
-
-```bash
-docker compose -f docker-compose.web.yml up --build
-```
-
-Default ports:
-
-- H5: `8080`
-- Gateway: `3000`
-- FreeKill server: `9527`
+- `web/gateway/README.md`
+- `web/h5/README.md`
+- `docs/web_session_bridge.md`

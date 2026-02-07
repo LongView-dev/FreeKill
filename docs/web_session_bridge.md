@@ -3,6 +3,13 @@
 `WebSessionBridge` exposes a local JSON-RPC endpoint so a Web gateway can drive a normal
 `ServerPlayer` session without changing Lua game logic.
 
+## H5 private-server architecture (MVP)
+
+- `freekill-server` listens game traffic and exposes local bridge socket.
+- `web-gateway` talks to bridge socket and provides REST + WS for H5.
+- `web-h5` is hosted by nginx and accesses gateway through same origin.
+- Public network only exposes `80` (and optional `443` later).
+
 ## Enable
 
 The bridge is disabled by default. Configure one of:
@@ -16,6 +23,12 @@ Example:
 {
   "webBridgeSocket": "/tmp/freekill-web-bridge.sock"
 }
+```
+
+systemd environment alternative:
+
+```bash
+WEB_BRIDGE_SOCKET=/tmp/freekill-web-bridge.sock
 ```
 
 ## Transport
@@ -110,3 +123,11 @@ Subscribers receive JSON-RPC notifications:
 ```
 
 Special reply sentinels (`__notready`, `__cancel`) are passed through as strings.
+
+## Deployment notes (Ubuntu 22/24)
+
+- Run FreeKill and gateway as systemd services.
+- Bind gateway to loopback (`127.0.0.1:3000`).
+- nginx proxies `/api/` and `/ws/` to gateway.
+- Cloud security group + UFW allow only `22` and `80` publicly.
+- Keep `9527` and `3000` private.
