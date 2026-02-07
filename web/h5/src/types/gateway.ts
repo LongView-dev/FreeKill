@@ -4,13 +4,21 @@ export interface LoginResponse {
   nickname: string;
 }
 
+export type RoomPhase = "waiting_owner" | "ready" | "started";
+
 export interface CreatePrivateRoomResponse {
   roomId: string;
   roomCode: string;
+  phase: RoomPhase;
+  capacity: number;
+  ownerId: string;
+  roomName?: string;
 }
 
 export interface JoinRoomResponse {
   roomId: string;
+  realRoomId: number | null;
+  phase: RoomPhase;
 }
 
 export interface WsTokenResponse {
@@ -20,7 +28,16 @@ export interface WsTokenResponse {
 
 export interface RoomSnapshot {
   roomId: string;
+  webRoomId: string;
   ownerId: string;
+  roomCode: string;
+  roomName?: string;
+  bridgeRoomName: string;
+  phase: RoomPhase;
+  realRoomId: number | null;
+  mode: string;
+  capacity: number;
+  timeout: number;
   players: string[];
   started: boolean;
 }

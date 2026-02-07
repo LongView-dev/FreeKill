@@ -42,11 +42,17 @@
       <div v-else class="status">
         <div><b>Room ID:</b> {{ room.roomId }}</div>
         <div><b>邀请码:</b> {{ room.roomCode }}</div>
+        <div><b>桥接房名:</b> {{ room.bridgeRoomName || '-' }}</div>
+        <div><b>真实房间ID:</b> {{ room.realRoomId ?? '-' }}</div>
+        <div><b>阶段:</b> {{ room.phase }}</div>
+        <div><b>模式:</b> {{ room.mode }}</div>
+        <div><b>容量:</b> {{ room.capacity }}</div>
         <div><b>Owner:</b> {{ room.ownerId }}</div>
         <div><b>Players:</b> {{ room.players.join(', ') }}</div>
         <div><b>Started:</b> {{ room.started ? 'Yes' : 'No' }}</div>
         <div class="actions">
           <button @click="refreshRoom">刷新房间</button>
+          <button :disabled="room.ownerId !== auth.userId" @click="resolveRoom">解析真实房间</button>
           <button @click="enterGame">进入对局页</button>
           <button :disabled="room.ownerId !== auth.userId" @click="startRoom">房主开局</button>
         </div>
@@ -68,7 +74,7 @@ const room = useRoomStore();
 
 const mode = ref("aaa_role_mode");
 const roomName = ref("Web Private Room");
-const capacity = ref(8);
+const capacity = ref(2);
 const timeout = ref(30);
 const joinCode = ref("");
 const loading = ref(false);
@@ -128,6 +134,16 @@ async function startRoom() {
   error.value = "";
   try {
     await room.startRoom(auth.accessToken);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+async function resolveRoom() {
+  error.value = "";
+  try {
+    await room.resolveRoom(auth.accessToken);
+    await room.refreshRoom(auth.accessToken);
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
   }

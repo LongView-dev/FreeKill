@@ -4,9 +4,13 @@ import type {
   LoginResponse,
   RoomSnapshot,
   WsTokenResponse,
+  RoomPhase,
 } from "../types/gateway";
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:3000";
+const configuredApiBase = import.meta.env.VITE_API_BASE;
+const API_BASE = configuredApiBase && configuredApiBase.length > 0
+  ? configuredApiBase
+  : window.location.origin;
 
 interface RequestOptions {
   method?: "GET" | "POST";
@@ -70,6 +74,13 @@ export const api = {
 
   getRoom(token: string, roomId: string) {
     return request<RoomSnapshot>(`/api/rooms/${roomId}`, {
+      token,
+    });
+  },
+
+  resolveRoom(token: string, roomId: string) {
+    return request<{ roomId: string; realRoomId: number | null; phase: RoomPhase }>(`/api/rooms/${roomId}/resolve`, {
+      method: "POST",
       token,
     });
   },
