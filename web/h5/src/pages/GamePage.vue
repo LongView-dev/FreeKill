@@ -37,7 +37,7 @@ const room = useRoomStore();
 const game = useGameStore();
 
 let heartbeatTimer: number | null = null;
-let enterRoomSent = false;
+let roomCommandSent = false;
 
 onMounted(async () => {
   if (!auth.isAuthed) {
@@ -65,10 +65,21 @@ onBeforeUnmount(() => {
 
 watch(
   () => game.wsState,
-  (state) => {
-    if (state === "connected" && !enterRoomSent) {
-      enterRoomSent = true;
-      enterRoomCommand();
+  async (state) => {
+    if (state === "connected" && !roomCommandSent) {
+      roomCommandSent = true;
+      await room.refreshRoom(auth.accessToken);
+      if (room.ownerId === auth.userId) {
+        createRoomCommand();
+        return;
+      }
+
+      if (room.realRoomId !== null) {
+        enterRoomCommand();
+        return;
+      }
+
+      game.wsReason = "等待房主创建真实房间";
     }
   },
 );
@@ -79,7 +90,7 @@ async function connect() {
 
 function disconnect() {
   game.disconnect();
-  enterRoomSent = false;
+  roomCommandSent = false;
 }
 
 function heartbeat() {
@@ -90,8 +101,28 @@ function sendReply(payload: unknown) {
   game.sendReply(payload);
 }
 
+function createRoomCommand() {
+  const roomPayload = [
+    room.bridgeRoomName || `WebRoom-${room.roomCode}`,
+    room.capacity,
+    room.timeout,
+    {
+      gameMode: room.mode,
+      roomName: room.bridgeRoomName || `WebRoom-${room.roomCode}`,
+      password: "",
+      disabledPack: [],
+      disabledGenerals: [],
+    },
+  ];
+  game.sendCommand("CreateRoom", roomPayload);
+}
+
 function enterRoomCommand() {
-  game.sendCommand("EnterRoom", [room.roomId, ""]);
+  if (room.realRoomId === null) {
+    game.wsReason = "真实房间ID为空，无法 EnterRoom";
+    return;
+  }
+  game.sendCommand("EnterRoom", [room.realRoomId, ""]);
 }
 
 function startGameCommand() {
